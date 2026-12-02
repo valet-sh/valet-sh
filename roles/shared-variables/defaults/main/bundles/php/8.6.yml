@@ -25,7 +25,7 @@ configuration:
       cli: |
         date.timezone = Europe/Berlin
         error_log = /tmp/php_errors.log
-        sendmail_path = podman exec -i vsh-mailpit sendmail -t -S localhost:1025
+        sendmail_path = "/usr/bin/msmtp -t --host=127.0.0.1 --port=1025 --from=valet@localhost"
         memory_limit = 8192M
         error_reporting = E_ALL
       fpm: |
@@ -36,7 +36,7 @@ configuration:
         upload_max_filesize = 128M
         post_max_size = 128M
         max_input_vars = 10000
-        sendmail_path = podman exec -i vsh-mailpit sendmail -t -S localhost:1025
+        sendmail_path = "/usr/bin/msmtp -t --host=127.0.0.1 --port=1025 --from=valet@localhost"
         error_reporting = E_ALL
       modules:
         - "xmlrpc"

@@ -21,6 +21,12 @@
     pull: true
     state: present
 
+- name: "ensure msmtp is installed"
+  ansible.builtin.apt:
+    name: msmtp
+    state: present
+  become: true
+
 - name: "ensure user systemd directory exists"
   ansible.builtin.file:
     path: "{{ current_home }}/.config/systemd/user"
