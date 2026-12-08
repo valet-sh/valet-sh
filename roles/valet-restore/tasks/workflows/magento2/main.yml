@@ -94,17 +94,6 @@
 - name: "block"
   when: valet_opt_flag_skip_fs is not defined or not valet_opt_flag_skip_fs|bool
   block:
-    - name: "workflows » magento2 | check if instancebackup '{{ valet_sh_instance_db_filename }}' for identifier '{{ valet_instancebackup_identifier }}'"
-      ansible.builtin.stat:
-        path: "{{ valet_sh_project_vars.hub.path }}/auto/db/{{ valet_instancebackup_identifier }}/{{ valet_sh_instance_db_filename }}"
-      register: instancebackup_target_db_file_obj
-      delegate_to: hub
-
-    - name: "workflows » magento2 | fail when db dump '{{ valet_sh_instance_db_filename }}' in identifier '{{ valet_instancebackup_identifier }}' does not exist"
-      ansible.builtin.fail:
-        msg: "identifier '{{ valet_instancebackup_identifier }}' does not exist!"
-      when: not instancebackup_target_db_file_obj.stat.exists
-
     - name: "workflows » magento2 | ensure sync directories exists"
       file:
         path: "{{ valet_current_path }}/{{ valet_project_src_dir }}/{{ valet_sh_restore_current_fs }}"
