@@ -36,10 +36,16 @@
     - valet_sh_config.default_shell is defined
     - valet_sh_config.default_shell == "bash"
 
+- name: set shellrc empty if shell is not bash or zsh
+  ansible.builtin.set_fact:
+    shellrc_file: ""
+  when: shellrc_file is not defined
+
 - name: "Check if '{{ shellrc_file }}' exists in home directory"
   ansible.builtin.stat:
     path: "{{ current_home }}/{{ shellrc_file }}"
   register: shellrc_file_obj
+  when: shellrc_file != ""
 
 - name: "Ensure nvm is not enabled in '{{ current_home }}/{{ shellrc_file }}'"
   ansible.builtin.blockinfile:
@@ -50,6 +56,7 @@
       export NVM_DIR="$HOME/.nvm"
         [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
         [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+  when: shellrc_file != "" and shellrc_file_obj.stat.exists
 
 - name: "Ensure volta segment is absent in '{{ current_home }}/{{ shellrc_file }}'"
   ansible.builtin.blockinfile:
@@ -59,7 +66,7 @@
     block: |
       export VOLTA_HOME="$HOME/.volta"
       export PATH="$VOLTA_HOME/bin:$PATH"
-  when: shellrc_file_obj.stat.exists
+  when: shellrc_file != "" and shellrc_file_obj.stat.exists
 
 - name: "Ensure nvm will be loaded"
   ansible.builtin.blockinfile:
@@ -70,7 +77,7 @@
       export NVM_DIR="$HOME/.nvm"
         [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
         [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-  when: shellrc_file_obj.stat.exists
+  when: shellrc_file != "" and shellrc_file_obj.stat.exists
 
 - name: "ensure node related files are absent"
   ansible.builtin.file:
