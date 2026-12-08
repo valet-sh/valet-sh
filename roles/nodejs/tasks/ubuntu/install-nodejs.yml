@@ -63,10 +63,16 @@
     shellrc_file: ".bashrc"
   when: valet_sh_config.default_shell is defined and valet_sh_config.default_shell == "bash" or user_shell.stdout == "/bin/bash" or user_shell.stdout == "/usr/bin/bash"
 
+- name: set shellrc empty if shell is not bash or zsh
+  ansible.builtin.set_fact:
+    shellrc_file: ""
+  when: shellrc_file is not defined
+
 - name: "check if '{{ shellrc_file }}' exists in home directory"
   ansible.builtin.stat:
     path: "{{ current_home }}/{{ shellrc_file }}"
   register: shellrc_file_obj
+  when: shellrc_file != ""
 
 - name: "ensure nvm blockinfile is removed from '{{ current_home }}/{{ shellrc_file }}'"
   ansible.builtin.blockinfile:
@@ -76,7 +82,7 @@
       export NVM_DIR="$HOME/.nvm"
         [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
         [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-  when: shellrc_file_obj.stat.exists
+  when: shellrc_file != "" and shellrc_file_obj.stat.exists
 
 - ansible.builtin.include_tasks: nvm.yml
 
