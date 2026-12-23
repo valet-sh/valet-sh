@@ -1,0 +1,28 @@
+---
+- name: "templates » generic | detect public dir"
+  ansible.builtin.stat:
+    path: "{{ valet_current_path }}/public"
+  register: generic_public_obj
+
+- name: "templates » generic | set document root"
+  ansible.builtin.set_fact:
+    generic_document_root: >-
+      {%- if valet_sh_project_vars.instance.document_root is defined and valet_sh_project_vars.instance.document_root | string | length > 0 -%}
+      {{ valet_current_path }}/{{ valet_sh_project_vars.instance.document_root | string | regex_replace('^/+|/+$', '') }}
+      {%- elif generic_public_obj.stat.isdir | default(false) -%}
+      {{ valet_current_path }}/public
+      {%- else -%}
+      {{ valet_current_path }}
+      {%- endif -%}
+
+- name: "templates » generic | provide nginx vhost configuration for {{ link_name }}.{{ development_tld }}"
+  ansible.builtin.template:
+    src: "nginx/generic.conf.j2"
+    dest: "{{ valet_sh_prefix }}/etc/nginx/conf.d/{{ link_name }}.{{ development_tld }}.conf"
+    mode: '0644'
+  notify: brew | nginx | restarted
+
+- name: "templates » generic | set vars 'template_found' and 'nginx_template'"
+  ansible.builtin.set_fact:
+    template_found: true
+    nginx_template: "Generic"
