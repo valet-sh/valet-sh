@@ -59,7 +59,7 @@
 
     - name: "workflows » magento2 » services » search_engine | check if files are already mounted in the running container"
       containers.podman.podman_container_exec:
-        name: "vsh-{{ search_engine_canonical_name }}"
+        name: "vsh-{{ search_engine }}{{ search_engine_version }}"
         command: "test -f /usr/share/{{ search_engine }}/config/{{ item }}"
       register: search_engine_files_mounted
       loop: "{{ search_engine_files | map('basename') | list }}"
@@ -155,7 +155,7 @@
 
     - name: "workflows » magento2 » services » search_engine | check if files are already mounted in the running container"
       containers.podman.podman_container_exec:
-        name: "vsh-{{ search_engine_canonical_name }}"
+        name: "vsh-{{ search_engine }}{{ search_engine_version }}"
         command: "test -f /usr/share/{{ search_engine }}/config/{{ item }}"
       register: search_engine_files_mounted
       loop: "{{ search_engine_files | map('basename') | list }}"
