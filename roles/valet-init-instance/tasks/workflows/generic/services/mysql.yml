@@ -1,0 +1,138 @@
+##
+#   Copyright 2021 TechDivision GmbH
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+##
+---
+
+- name: "workflows » generic » services | detect database"
+  ansible.builtin.set_fact:
+    database: "{{ item.key }}"
+    database_version: "{{ item.value.version | replace('.', '') }}"
+    database_config: "{{ item.value }}"
+    database_canonical_name: "{{ item.key }}{{ item.value.version | replace('.', '') }}"
+  with_dict: "{{ valet_sh_project_vars.services | default({}) }}"
+  when: item.key in ['mysql', 'mariadb']
+
+- block:
+    - name: "workflows » generic » services » database | check if {{ database_canonical_name }} is installed"
+      vsh_bundle_install_state_info:
+        state: "present"
+        name: "{{ database_canonical_name }}"
+      register: database_installed
+
+    - name: "workflows » generic » services » database | resolve {{ database_canonical_name }} service"
+      vsh_bundle_resolver:
+        name: "{{ database_canonical_name }}"
+        current_os: "{{ current_os }}"
+        custom_fact: "database_service"
+
+    - name: "workflows » neos » services » database | set_fact database_service"
+      ansible.builtin.set_fact:
+        database_service: "{{ ansible_facts['database_service']}}"
+
+    - name: "workflows » generic » services » database | include service-specific roles"
+      ansible.builtin.include_role:
+        name: "{{ 'mysql-community-server' if database == 'mysql' else 'mariadb-server' }}"
+      vars:
+        valet_resolved_service: "{{ database_service }}"
+        valet_install_services: ["{{ database_canonical_name }}"]
+      when: database_installed.kinds | length == 0
+
+    - name: "workflows » generic » services » database | ensure {{ database_canonical_name }} is started"
+      ansible.builtin.systemd:
+        name: "vsh-{{ database_canonical_name }}"
+        state: started
+        enabled: true
+        scope: user
+
+    - name: "workflows » generic » services » database | set {{ database_canonical_name }} as enabled"
+      vsh_bundle_state:
+        action: "enabled"
+        canonical_names: "{{ database_canonical_name }}"
+
+    - name: "workflows » generic » services » database | wait for {{ database_canonical_name }} to be reachable"
+      ansible.builtin.wait_for:
+        port: "{{ database_service.services[0].configuration.ports.tcp }}"
+        delay: 5
+
+    - name: "workflows » generic » services » database | create database defined in .valet-sh.yml"
+      community.mysql.mysql_db:
+        name: "{{ database_config.database | trim }}"
+        config_file: "{{ database_service.services[0].configuration.base_path }}/user/.my.cnf"
+        login_host: "{{ '127.0.0.1' if current_os == 'ubuntu' else database_service.services[0].service.name + '.vsh' }}"
+        login_port: "{{ database_service.services[0].configuration.ports.tcp }}"
+        config_overrides_defaults: true
+        encoding: "utf8"
+        state: present
+      when: database_config.database | default('', true) | trim | length > 0
+  when:
+    - current_os == "ubuntu"
+    - database is defined
+    - database_version is defined
+
+- block:
+    - name: "workflows » generic » services » database | check if {{ database_canonical_name }} is installed"
+      vsh_bundle_install_state_info:
+        state: "present"
+        name: "{{ database_canonical_name }}"
+      register: database_installed
+
+    - name: "workflows » generic » services » database | resolve {{ database_canonical_name }} service"
+      vsh_bundle_resolver:
+        name: "{{ database_canonical_name }}"
+        current_os: "{{ current_os }}"
+        custom_fact: "database_service"
+
+    - name: set_fact
+      ansible.builtin.set_fact:
+        database_service: "{{ ansible_facts['database_service']}}"
+
+    - name: "workflows » generic » services » database | include service-specific roles"
+      ansible.builtin.include_role:
+        name: "{{ 'mysql-community-server' if database == 'mysql' else 'mariadb-server' }}"
+      vars:
+        valet_resolved_service: "{{ database_service }}"
+        valet_install_services: ["{{ database_canonical_name }}"]
+      when: database_installed.kinds | length == 0
+
+    - name: "workflows » generic » services » database | ensure {{ database_canonical_name }} is started"
+      apple_container:
+        name: "vsh-{{ database_canonical_name }}"
+        state: started
+
+    - name: "workflows » generic » services » database | set {{ database_canonical_name }} as enabled"
+      vsh_bundle_state:
+        action: "enabled"
+        canonical_names: "{{ database_canonical_name }}"
+
+    - name: "workflows » generic » services » database | wait for {{ database_canonical_name }} to be reachable"
+      ansible.builtin.wait_for:
+        host: "vsh-{{ database_canonical_name }}"
+        port: "{{ database_service.services[0].configuration.ports.tcp }}"
+        delay: 5
+
+    - name: "workflows » generic » services » database | create database defined in .valet-sh.yml"
+      community.mysql.mysql_db:
+        name: "{{ database_config.database | trim }}"
+        config_file: "{{ database_service.services[0].configuration.base_path }}/user/.my.cnf"
+        login_host: "{{ '127.0.0.1' if current_os == 'ubuntu' else database_service.services[0].service.name + '.vsh' }}"
+        login_port: "{{ database_service.services[0].configuration.ports.tcp }}"
+        config_overrides_defaults: true
+        encoding: "utf8"
+        state: present
+      when: database_config.database | default('', true) | trim | length > 0
+  when:
+    - current_os == "mac"
+    - database is defined
+    - database_version is defined

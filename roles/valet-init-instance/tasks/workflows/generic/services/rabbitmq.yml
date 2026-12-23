@@ -1,0 +1,216 @@
+##
+#   Copyright 2020 TechDivision GmbH
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+##
+---
+
+- name: "workflows » generic » services » rabbitmq | set var 'valet_sh_service_rabbitmq_current_name'"
+  ansible.builtin.set_fact:
+    valet_sh_service_rabbitmq_current_name: "rabbitmq{{ valet_sh_project_vars.services.rabbitmq.version | default(valet_sh_bundle_definitions.services.rabbitmq.default_version) | replace('.', '') }}"
+
+- block:
+    - name: "workflows » generic » services » rabbitmq | check if {{ valet_sh_service_rabbitmq_current_name }} is installed"
+      vsh_bundle_install_state_info:
+        state: "present"
+        name: "{{ valet_sh_service_rabbitmq_current_name }}"
+      register: rabbitmq_installed
+
+    - name: "workflows » generic » services » rabbitmq | resolve {{ valet_sh_service_rabbitmq_current_name }} service"
+      vsh_bundle_resolver:
+        name: "{{ valet_sh_service_rabbitmq_current_name }}"
+        current_os: "{{ current_os }}"
+        custom_fact: "rabbitmq_service"
+
+    - name: set_fact
+      ansible.builtin.set_fact:
+        rabbitmq_service: "{{ ansible_facts['rabbitmq_service']}}"
+
+    - name: "workflows » generic » services » rabbitmq | include service-specific roles"
+      ansible.builtin.include_role:
+        name: "rabbitmq"
+      vars:
+        valet_resolved_service: "{{ rabbitmq_service }}"
+        valet_install_services: ["{{ valet_sh_service_rabbitmq_current_name }}"]
+      when: rabbitmq_installed.kinds | length == 0
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq is started"
+      ansible.builtin.systemd:
+        name: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+        state: restarted
+        enabled: true
+        scope: user
+
+    - name: "workflows » generic » services » rabbitmq | set rabbitmq as enabled"
+      vsh_bundle_state:
+        action: "enabled"
+        canonical_names: "{{ valet_sh_service_rabbitmq_current_name }}"
+
+    - name: "workflows » generic » services » rabbitmq | wait for rabbitmq to be reachable"
+      ansible.builtin.wait_for:
+        port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+        delay: 5
+
+    - block:
+        - name: "workflows » generic » services » rabbitmq | ensure rabbitmq vhost is absent"
+          community.rabbitmq.rabbitmq_vhost:
+            name: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+            state: absent
+            login_host: "localhost"
+            login_user: "{{ valet_sh_service_rabbitmq_user }}"
+            login_password: "{{ valet_sh_service_rabbitmq_password }}"
+
+        - name: "workflows » generic » services » rabbitmq | ensure rabbitmq user is absent"
+          community.rabbitmq.rabbitmq_user:
+            user: "guest"
+            password: "guest"
+            vhost: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+            tags: "administrator"
+            state: absent
+      when:
+        - valet_sh_project_vars.services.rabbitmq.vhost is defined
+        - valet_opt_flag_clean is defined and valet_opt_flag_clean|bool
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq vhost exists"
+      community.rabbitmq.rabbitmq_vhost:
+        name: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+        state: present
+        login_host: localhost
+        login_user: guest
+        login_password: guest
+        login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+      retries: 5
+      delay: 3
+      when: valet_sh_project_vars.services.rabbitmq.vhost is defined
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq user exists"
+      community.rabbitmq.rabbitmq_user:
+        user: "{{ valet_sh_service_rabbitmq_user }}"
+        password: "{{ valet_sh_service_rabbitmq_password }}"
+        vhost: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+        tags: "administrator"
+        configure_priv: .*
+        read_priv: .*
+        write_priv: .*
+        state: present
+        login_host: localhost
+        login_user: guest
+        login_password: guest
+        login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+      retries: 5
+      delay: 3
+      when: valet_sh_project_vars.services.rabbitmq.vhost is defined
+  when:
+    - current_os == "ubuntu"
+    - valet_sh_project_vars.services is defined
+    - valet_sh_project_vars.services.rabbitmq is defined
+
+- block:
+    - name: "workflows » generic » services » rabbitmq | check if {{ valet_sh_service_rabbitmq_current_name }} is installed"
+      vsh_bundle_install_state_info:
+        state: "present"
+        name: "{{ valet_sh_service_rabbitmq_current_name }}"
+      register: rabbitmq_installed
+
+    - name: "workflows » generic » services » rabbitmq | resolve {{ valet_sh_service_rabbitmq_current_name }} service"
+      vsh_bundle_resolver:
+        name: "{{ valet_sh_service_rabbitmq_current_name }}"
+        current_os: "{{ current_os }}"
+        custom_fact: "rabbitmq_service"
+
+    - name: set_fact
+      ansible.builtin.set_fact:
+        rabbitmq_service: "{{ ansible_facts['rabbitmq_service']}}"
+
+    - name: "workflows » generic » services » rabbitmq | include service-specific roles"
+      ansible.builtin.include_role:
+        name: "rabbitmq"
+      vars:
+        valet_resolved_service: "{{ rabbitmq_service }}"
+        valet_install_services: ["{{ valet_sh_service_rabbitmq_current_name }}"]
+      when: rabbitmq_installed.kinds | length == 0
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq is started"
+      apple_container:
+        name: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+        state: started
+
+    - name: "workflows » generic » services » rabbitmq | set rabbitmq as enabled"
+      vsh_bundle_state:
+        action: "enabled"
+        canonical_names: "{{ valet_sh_service_rabbitmq_current_name }}"
+
+    - name: "workflows » generic » services » rabbitmq | wait for rabbitmq to be reachable"
+      ansible.builtin.wait_for:
+        host: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+        port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+        delay: 5
+
+    - block:
+        - name: "workflows » generic » services » rabbitmq | ensure rabbitmq vhost is absent"
+          community.rabbitmq.rabbitmq_vhost:
+            name: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+            node: "rabbit@localhost"
+            state: absent
+            login_host: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+            login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+            login_user: guest
+            login_password: guest
+
+        - name: "workflows » generic » services » rabbitmq | ensure rabbitmq user is absent"
+          community.rabbitmq.rabbitmq_user:
+            user: "{{ valet_sh_service_rabbitmq_user }}"
+            password: "{{ valet_sh_service_rabbitmq_password }}"
+            vhost: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+            node: "rabbit@localhost"
+            tags: "administrator"
+            state: absent
+            login_host: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+            login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+            login_user: guest
+            login_password: guest
+      when:
+        - valet_sh_project_vars.services.rabbitmq.vhost is defined
+        - valet_opt_flag_clean is defined and valet_opt_flag_clean|bool
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq vhost exists"
+      community.rabbitmq.rabbitmq_vhost:
+        name: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+        node: "rabbit@localhost"
+        state: present
+        login_host: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+        login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+        login_user: guest
+        login_password: guest
+      when: valet_sh_project_vars.services.rabbitmq.vhost is defined
+
+    - name: "workflows » generic » services » rabbitmq | ensure rabbitmq user exists"
+      community.rabbitmq.rabbitmq_user:
+        user: "{{ valet_sh_service_rabbitmq_user }}"
+        password: "{{ valet_sh_service_rabbitmq_password }}"
+        vhost: "{{ valet_sh_project_vars.services.rabbitmq.vhost }}"
+        login_host: "vsh-{{ valet_sh_service_rabbitmq_current_name }}"
+        login_port: "{{ rabbitmq_service.services[0].configuration.ports.http }}"
+        login_user: guest
+        login_password: guest
+        node: "rabbit@localhost"
+        tags: "administrator"
+        configure_priv: .*
+        read_priv: .*
+        write_priv: .*
+        state: present
+      when: valet_sh_project_vars.services.rabbitmq.vhost is defined
+  when:
+    - current_os == "mac"
+    - valet_sh_project_vars.services is defined
+    - valet_sh_project_vars.services.rabbitmq is defined
