@@ -1,0 +1,70 @@
+##
+#   Copyright 2020 TechDivision GmbH
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+##
+---
+- name: "workflows » generic » check-opts | check if '--clean' opt is set"
+  ansible.builtin.set_fact:
+    valet_opt_flag_clean: true
+  when: "'--clean' in valet_cli_opts"
+
+- name: "workflows » generic » check-vars | set path to composer"
+  ansible.builtin.set_fact:
+    composer_bin: "{{ composer1_bin if valet_sh_project_vars.services.composer.version | default('2') | string == '1' else composer2_bin }}"
+  when: "'composer' in valet_sh_project_vars.services"
+
+- block:
+    - name: "workflows » generic » check-vars | set default php binary name"
+      ansible.builtin.set_fact:
+        php_bin_name: "php"
+
+    - name: "workflows » generic » check-vars | read configured php version in valet-sh.yml"
+      ansible.builtin.set_fact:
+        php_version_number: "{{ valet_sh_project_vars.services.php.version }}"
+      when:
+        - valet_sh_project_vars.services is defined
+        - valet_sh_project_vars.services.php is defined
+        - valet_sh_project_vars.services.php.version is defined
+
+    - name: "workflows » generic » check-vars | add suffix to php binary when configured in valet-sh.yml"
+      ansible.builtin.set_fact:
+        php_bin_name: "php{{ php_version_number }}"
+      when:
+        - php_version_number is defined
+        - php_version_number|string|length > 0
+
+    - name: "workflows » generic » check-vars | get path of php binary"
+      ansible.builtin.shell: "which {{ php_bin_name }}"
+      register: php_bin_obj
+
+    - name: "workflows » generic » check-vars | fail when no php binary could be found"
+      ansible.builtin.fail:
+        msg: "could not find php binary '{{ php_bin_name }}'"
+      when: php_bin_obj.stdout | length == 0
+
+    - name: "workflows » generic » check-vars | set php_bin variable"
+      ansible.builtin.set_fact:
+        php_bin: "{{ php_bin_obj.stdout }}"
+  when: "'php' in valet_sh_project_vars.services"
+
+- name: "workflows » generic » check-vars | set default path to project source"
+  ansible.builtin.set_fact:
+    valet_sh_project_src_path: "{{ valet_current_path }}"
+
+- name: "workflows » generic » check-vars | set path to project source"
+  ansible.builtin.set_fact:
+    valet_sh_project_src_path: "{{ valet_current_path }}/{{ valet_sh_project_vars.instance.path }}"
+  when:
+    - valet_sh_project_vars.instance is defined
+    - valet_sh_project_vars.instance.path is defined

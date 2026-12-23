@@ -34,6 +34,9 @@
 - include_tasks: "workflows/orocrm/main.yml"
   when: valet_sh_project_vars.instance.type == "orocrm"
 
+- include_tasks: "workflows/generic/main.yml"
+  when: valet_sh_project_vars.instance.type == "generic"
+
 - name: "partials » load-project-workflow | fail when no project workflow was included"
   ansible.builtin.fail:
     msg: "could not include project workflow for type '{{ valet_sh_project_vars.instance.type }}'"
@@ -41,5 +44,6 @@
     (valet_sh_project_vars.instance.type != "magento2" and
      valet_sh_project_vars.instance.type != "neos" and
      valet_sh_project_vars.instance.type != "aem" and
-     valet_sh_project_vars.instance.type != "orocrm") or
+     valet_sh_project_vars.instance.type != "orocrm" and
+     valet_sh_project_vars.instance.type != "generic") or
     (valet_sh_project_vars.instance.type is not defined)

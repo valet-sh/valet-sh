@@ -73,6 +73,14 @@
   ansible.builtin.set_fact:
     valet_link_php_required: "{{ not (valet_sh_project_vars is defined and valet_sh_project_vars.instance is defined and valet_sh_project_vars.instance.type is defined and valet_sh_project_vars.instance.type in valet_link_no_php_instance_types) }}"
 
+- name: "link | skip php for generic projects without php"
+  ansible.builtin.set_fact:
+    valet_link_php_required: false
+  when:
+    - valet_sh_project_vars.instance.type | default('') == "generic"
+    - "'php' not in (valet_sh_project_vars.services | default({}, true))"
+    - php_version | default('', true) | length == 0
+
 - block:
     - name: "link | check selected php version"
       ansible.builtin.set_fact:
@@ -148,6 +156,15 @@
       become: "{{ 'true' if current_php_service.service.scope == 'system' else 'false' }}"
 
   when: valet_link_php_required | bool
+
+- name: "link | use generic template when instance.type is 'generic' (no application autodetection)"
+  ansible.builtin.include_tasks: templates/generic.yml
+  when:
+    - valet_sh_project_vars is defined
+    - valet_sh_project_vars.instance is defined
+    - valet_sh_project_vars.instance.type is defined
+    - valet_sh_project_vars.instance.type == "generic"
+    - not template_found
 
 - name: "link | find a matching application template"
   block:

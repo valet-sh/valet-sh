@@ -1,0 +1,61 @@
+##
+#   Copyright 2020 TechDivision GmbH
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
+##
+---
+# only services listed under "services" in .valet-sh.yml are installed and set up.
+# a key without options ("redis:" or "redis: {}") counts as listed
+- name: "workflows » generic » service-install | normalize declared services"
+  ansible.builtin.set_fact:
+    valet_sh_project_vars: >-
+      {{ valet_sh_project_vars | combine({'services': dict(
+           (valet_sh_project_vars.services | default({}, true)).keys() |
+           zip((valet_sh_project_vars.services | default({}, true)).values() | map('default', {}, true)))}) }}
+
+- name: "workflows » generic » service-install | fail when a required version is missing"
+  ansible.builtin.fail:
+    msg: "services.{{ item }}.version is required in {{ valet_sh_filename }}"
+  loop: ['php', 'mysql', 'mariadb', 'elasticsearch', 'opensearch']
+  when:
+    - item in valet_sh_project_vars.services
+    - valet_sh_project_vars.services[item].version is not defined
+
+- name: "workflows » generic » service-install | fail when composer is declared without php"
+  ansible.builtin.fail:
+    msg: "services.composer requires services.php in {{ valet_sh_filename }}"
+  when:
+    - "'composer' in valet_sh_project_vars.services"
+    - "'php' not in valet_sh_project_vars.services"
+
+- ansible.builtin.include_tasks: services/elasticsearch.yml
+  when: "'elasticsearch' in valet_sh_project_vars.services or 'opensearch' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/rabbitmq.yml
+  when: "'rabbitmq' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/php.yml
+  when: "'php' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/mysql.yml
+  when: "'mysql' in valet_sh_project_vars.services or 'mariadb' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/redis.yml
+  when: "'redis' in valet_sh_project_vars.services or 'valkey' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/node.yml
+  when: "'node' in valet_sh_project_vars.services"
+- ansible.builtin.include_tasks: services/composer.yml
+  when: "'composer' in valet_sh_project_vars.services"
+
+- name: "include valet-service role to set defaults"
+  ansible.builtin.include_role:
+    name: "valet-service"
+  vars:
+    valet_sh_service_internal_action: true
+    valet_service_action: "handle"
